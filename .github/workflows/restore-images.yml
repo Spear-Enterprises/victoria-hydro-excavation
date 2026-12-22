@@ -1,0 +1,36 @@
+name: Restore site images
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/image-src/**"
+      - ".github/workflows/restore-images.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode images from base64 sources and clean up .b64 files
+        run: |
+          mkdir -p assets/images
+          shopt -s nullglob
+          for f in .github/image-src/*.b64; do
+            name=$(basename "$f" .b64)
+            base64 -d "$f" > "assets/images/$name"
+            rm -f "$f"
+          done
+          ls -la assets/images
+      - name: Commit decoded images if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/images .github/image-src
+          if git diff --cached --quiet; then
+            echo "Images already up to date"
+          else
+            git commit -m "Restore site images (decoded from .github/image-src)"
+            git push
+          fi
